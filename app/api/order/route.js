@@ -55,10 +55,15 @@ Special Instructions: ${instructions || "None"}
 Order Time: ${orderTime}
     `.trim();
 
-    await sendEmail({
-      to: BUSINESS_EMAIL,
-      subject: `New Order from ${name}`,
-      body: businessEmailBody,
+    // send email to business in background to avoid delaying response
+    setImmediate(() => {
+      sendEmail({
+        to: BUSINESS_EMAIL,
+        subject: `New Order from ${name}`,
+        body: businessEmailBody,
+      }).catch((err) =>
+        console.error("Background sendEmail (business) failed:", err)
+      );
     });
 
     // SMS sending removed (Twilio integration removed)
@@ -82,10 +87,15 @@ For inquiries, contact us at:
 Thank you for choosing MimiRichies Bite!
     `.trim();
 
-    await sendEmail({
-      to: email,
-      subject: "Order Confirmation - MimiRichies Bite",
-      body: confirmationBody,
+    // send confirmation email to customer in background
+    setImmediate(() => {
+      sendEmail({
+        to: email,
+        subject: "Order Confirmation - MimiRichies Bite",
+        body: confirmationBody,
+      }).catch((err) =>
+        console.error("Background sendEmail (customer) failed:", err)
+      );
     });
 
     return NextResponse.json({
@@ -130,14 +140,7 @@ async function sendEmail({ to, subject, body }) {
     },
   });
 
-  try {
-    // verify connection config
-    await transporter.verify();
-  } catch (verifyErr) {
-    console.error("SMTP connection verification failed:", verifyErr);
-    throw verifyErr;
-  }
-
+  // Send mail without an extra verify handshake to reduce latency.
   try {
     await transporter.sendMail({
       from: process.env.SMTP_FROM || process.env.SMTP_USER,

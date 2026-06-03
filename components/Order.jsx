@@ -108,7 +108,11 @@ export default function Order() {
             </div>
 
             <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
-              {loading ? 'Sending...' : 'Submit Order'}
+              {loading ? (
+                <span className="btn-spinner"><span className="spinner" aria-hidden="true"></span> Sending</span>
+              ) : (
+                'Submit Order'
+              )}
             </button>
 
             <p id="message" className="message"></p>
