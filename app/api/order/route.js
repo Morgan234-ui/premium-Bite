@@ -1,10 +1,10 @@
 // app/api/order/route.js
 // Next.js App Router API Route Handler
 
-import { NextResponse } from 'next/server';
+import { NextResponse } from "next/server";
 
-const BUSINESS_EMAIL = 'edachemorgan10@gmail.com';
-const BUSINESS_PHONE = '08126201628';
+const BUSINESS_EMAIL = "edachemorgan10@gmail.com";
+const BUSINESS_PHONE = "08126201628";
 
 export async function POST(request) {
   try {
@@ -12,23 +12,29 @@ export async function POST(request) {
     const { name, phone, email, food, location, instructions } = body;
 
     // --- Validation ---
-    if (!name?.trim() || !phone?.trim() || !email?.trim() || !food || !location?.trim()) {
+    if (
+      !name?.trim() ||
+      !phone?.trim() ||
+      !email?.trim() ||
+      !food ||
+      !location?.trim()
+    ) {
       return NextResponse.json(
-        { success: false, message: 'Please fill in all required fields.' },
+        { success: false, message: "Please fill in all required fields." },
         { status: 400 }
       );
     }
 
     if (!isValidEmail(email)) {
       return NextResponse.json(
-        { success: false, message: 'Please enter a valid email address.' },
+        { success: false, message: "Please enter a valid email address." },
         { status: 400 }
       );
     }
 
     if (!isValidPhone(phone)) {
       return NextResponse.json(
-        { success: false, message: 'Please enter a valid phone number.' },
+        { success: false, message: "Please enter a valid phone number." },
         { status: 400 }
       );
     }
@@ -44,7 +50,7 @@ Phone Number: ${phone}
 Email: ${email}
 Order Item: ${food}
 Delivery Location: ${location}
-Special Instructions: ${instructions || 'None'}
+Special Instructions: ${instructions || "None"}
 
 Order Time: ${orderTime}
     `.trim();
@@ -55,13 +61,7 @@ Order Time: ${orderTime}
       body: businessEmailBody,
     });
 
-    // --- SMS to Business ---
-    const smsMessage = `New Order - ${name} ordered ${food} for delivery to ${location}. Contact: ${phone}`;
-
-    await sendSMS({
-      to: BUSINESS_PHONE,
-      message: smsMessage,
-    });
+    // SMS sending removed (Twilio integration removed)
 
     // --- Confirmation Email to Customer ---
     const confirmationBody = `
@@ -84,7 +84,7 @@ Thank you for choosing MimiRichies Bite!
 
     await sendEmail({
       to: email,
-      subject: 'Order Confirmation - MimiRichies Bite',
+      subject: "Order Confirmation - MimiRichies Bite",
       body: confirmationBody,
     });
 
@@ -92,11 +92,10 @@ Thank you for choosing MimiRichies Bite!
       success: true,
       message: `Thank you, ${name}! Your order for ${food} has been received. We'll deliver to ${location} soon. Check your email for confirmation.`,
     });
-
   } catch (error) {
-    console.error('Order processing error:', error);
+    console.error("Order processing error:", error);
     return NextResponse.json(
-      { success: false, message: 'Something went wrong. Please try again.' },
+      { success: false, message: "Something went wrong. Please try again." },
       { status: 500 }
     );
   }
@@ -109,11 +108,11 @@ function isValidEmail(email) {
 }
 
 function isValidPhone(phone) {
-  const digitsOnly = phone.replace(/\D/g, '');
+  const digitsOnly = phone.replace(/\D/g, "");
   return digitsOnly.length >= 10;
 }
 
-import nodemailer from 'nodemailer';
+import nodemailer from "nodemailer";
 
 /**
  * Send an email using Nodemailer (SMTP)
@@ -131,31 +130,25 @@ async function sendEmail({ to, subject, body }) {
     },
   });
 
-  await transporter.sendMail({
-    from: process.env.SMTP_FROM || process.env.SMTP_USER,
-    to,
-    subject,
-    text: body,
-  });
-}
-
-import twilio from 'twilio';
-
-/**
- * Send an SMS using Twilio
- * Configure your Twilio credentials below.
- */
-async function sendSMS({ to, message }) {
-  const accountSid = process.env.TWILIO_ACCOUNT_SID;
-  const authToken = process.env.TWILIO_AUTH_TOKEN;
-  const from = process.env.TWILIO_PHONE_NUMBER; // Your Twilio phone number
-  if (!accountSid || !authToken || !from) {
-    throw new Error('Twilio credentials are not set in environment variables.');
+  try {
+    // verify connection config
+    await transporter.verify();
+  } catch (verifyErr) {
+    console.error("SMTP connection verification failed:", verifyErr);
+    throw verifyErr;
   }
-  const client = twilio(accountSid, authToken);
-  await client.messages.create({
-    body: message,
-    from,
-    to,
-  });
+
+  try {
+    await transporter.sendMail({
+      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+      to,
+      subject,
+      text: body,
+    });
+  } catch (sendErr) {
+    console.error("Error sending email:", sendErr, { to, subject });
+    throw sendErr;
+  }
 }
+
+// Twilio SMS functionality removed.
