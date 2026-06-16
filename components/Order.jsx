@@ -1,128 +1,224 @@
-'use client'
-import React, { useState, useRef } from 'react'
+'use client';
+import React, { useState, useEffect } from 'react';
+import { ShoppingBag, Loader2, CheckCircle2, MapPin, MessageSquare } from 'lucide-react';
+import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+
+const EMPTY = { name: '', phone: '', email: '', food: '', location: '', instructions: '' };
 
 export default function Order() {
-  const [toast, setToast] = useState({ visible: false, message: '', type: '' })
-  const [loading, setLoading] = useState(false)
-  const formRef = useRef(null)
+  const [form, setForm] = useState(EMPTY);
+  const [toast, setToast] = useState({ visible: false, message: '', type: '' });
+  const [loading, setLoading] = useState(false);
+  const [products, setProducts] = useState([]);
 
-  function showToast(message, type = 'success', timeout = 3500) {
-    setToast({ visible: true, message, type })
-    setTimeout(() => setToast((t) => ({ ...t, visible: false })), timeout)
+  useEffect(() => {
+    fetch('/api/products')
+      .then(r => r.json())
+      .then(d => setProducts(d.products || []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    function onSelectMeal(e) {
+      setForm(prev => ({ ...prev, food: e.detail.food }));
+    }
+    window.addEventListener('mimi:selectMeal', onSelectMeal);
+    return () => window.removeEventListener('mimi:selectMeal', onSelectMeal);
+  }, []);
+
+  function set(field) {
+    return e => setForm(prev => ({ ...prev, [field]: e.target.value }));
   }
 
-  function getFormValues(form) {
-    const fd = new FormData(form)
-    return {
-      name: (fd.get('name') || form.querySelector('#name')?.value || '').toString(),
-      phone: (fd.get('phone') || form.querySelector('#phone')?.value || '').toString(),
-      email: (fd.get('email') || form.querySelector('#email')?.value || '').toString(),
-      food: (fd.get('food') || form.querySelector('#food')?.value || '').toString(),
-      location: (fd.get('location') || form.querySelector('#location')?.value || '').toString(),
-      instructions: (fd.get('instructions') || form.querySelector('#instructions')?.value || '').toString(),
-    }
+  function showToast(message, type = 'success', timeout = 4500) {
+    setToast({ visible: true, message, type });
+    setTimeout(() => setToast(t => ({ ...t, visible: false })), timeout);
   }
 
   async function handleSubmit(e) {
-    e.preventDefault()
-    const form = formRef.current || e.target
-    const data = getFormValues(form)
+    e.preventDefault();
 
-    if (!data.name || !data.phone || !data.email || !data.food || !data.location) {
-      showToast('Please fill in all required fields.', 'error')
-      return
+    if (!form.name || !form.phone || !form.email || !form.food || !form.location) {
+      showToast('Please fill in all required fields.', 'error');
+      return;
     }
 
-    setLoading(true)
-    showToast('Sending your order...', 'success', 2000)
-
+    setLoading(true);
     try {
       const res = await fetch('/api/order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      })
-      const payload = await res.json()
+        body: JSON.stringify(form),
+      });
+      const payload = await res.json();
       if (res.ok) {
-        showToast(payload.message || 'Order submitted successfully!', 'success')
-        form.reset()
+        showToast(payload.message || 'Order placed successfully!', 'success', 5500);
+        setForm(EMPTY);
       } else {
-        showToast(payload.message || 'Failed to submit order.', 'error')
+        showToast(payload.message || 'Something went wrong.', 'error');
       }
-    } catch (err) {
-      console.error('Order submit error:', err)
-      showToast('Network error. Please try again.', 'error')
+    } catch {
+      showToast('Network error. Please try again.', 'error');
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
   }
 
+  const foodOptions = products.length > 0
+    ? products.map(p => ({
+        value: `${p.name} — ₦${Number(p.price).toLocaleString()}`,
+        label: `${p.name} — ₦${Number(p.price).toLocaleString()}`,
+      }))
+    : [
+        { value: 'Chicken Shawarma — ₦3,000',              label: 'Chicken Shawarma — ₦3,000' },
+        { value: 'Turkey Shawarma — ₦10,000',              label: 'Turkey Shawarma — ₦10,000' },
+        { value: 'Beef Shawarma — ₦4,500',                  label: 'Beef Shawarma — ₦4,500' },
+        { value: 'Chicken & Sausage Shawarma — ₦3,500',    label: 'Chicken & Sausage Shawarma — ₦3,500' },
+        { value: 'Mouth Watering Noodles — ₦3,500',        label: 'Mouth Watering Noodles — ₦3,500' },
+      ];
+
   return (
-    <React.Fragment>
-      <section id="order">
-        <div className="section-container">
-          <h2 className="section-title">Place Your Order</h2>
-          <p className="section-subtitle">Complete the form below and we'll deliver your meal</p>
+    <section id="order">
+      <div className="section-container">
+        <h2 className="section-title">Place Your Order</h2>
+        <p className="section-subtitle">Fill in your details and we'll handle the rest</p>
 
-          <form className="order-form" id="orderForm" ref={formRef} onSubmit={handleSubmit} noValidate>
-            <div className="form-group">
-              <label htmlFor="name">Full Name</label>
-              <input name="name" type="text" id="name" placeholder="Enter your full name" required />
+        <div className="order-card-wrap">
+          <form onSubmit={handleSubmit} noValidate className="order-form-shadcn">
+
+            {/* Name + Phone row */}
+            <div className="ofs-row-2">
+              <div className="ofs-field">
+                <Label htmlFor="name">Full Name <span className="ofs-req">*</span></Label>
+                <Input
+                  id="name"
+                  type="text"
+                  placeholder="Your full name"
+                  value={form.name}
+                  onChange={set('name')}
+                  disabled={loading}
+                  required
+                />
+              </div>
+              <div className="ofs-field">
+                <Label htmlFor="phone">Phone Number <span className="ofs-req">*</span></Label>
+                <Input
+                  id="phone"
+                  type="tel"
+                  placeholder="+234 or 080…"
+                  value={form.phone}
+                  onChange={set('phone')}
+                  disabled={loading}
+                  required
+                />
+              </div>
             </div>
 
-            <div className="form-group">
-              <label htmlFor="phone">Phone Number</label>
-              <input name="phone" type="tel" id="phone" placeholder="Enter your phone number (e.g., +234xxxxxxxxxx)" required />
+            {/* Email */}
+            <div className="ofs-field">
+              <Label htmlFor="email">Email Address <span className="ofs-req">*</span></Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="you@example.com"
+                value={form.email}
+                onChange={set('email')}
+                disabled={loading}
+                required
+              />
+              <p className="ofs-hint">Your order confirmation will be sent here</p>
             </div>
 
-            <div className="form-group">
-              <label htmlFor="email">Email Address</label>
-              <input name="email" type="email" id="email" placeholder="Enter your email address" required />
+            {/* Meal select (Radix) */}
+            <div className="ofs-field">
+              <Label htmlFor="food-trigger">Select Your Meal <span className="ofs-req">*</span></Label>
+              <Select
+                value={form.food}
+                onValueChange={val => setForm(prev => ({ ...prev, food: val }))}
+                disabled={loading}
+              >
+                <SelectTrigger id="food-trigger" className="ofs-select-trigger">
+                  <SelectValue placeholder="Choose a meal…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {foodOptions.map(opt => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
-            <div className="form-group">
-              <label htmlFor="food">Select Food Item</label>
-              <select name="food" id="food" required>
-                <option value="">Choose your favorite meal</option>
-                <option value="Mouth Watering Noodles - ₦3,500">Mouth Watering Noodles - ₦3,500</option>
-                <option value="Chicken Shawarma - ₦3,000">Chicken Shawarma - ₦3,000</option>
-                <option value="Turkey Shawarma - ₦10,000">Turkey Shawarma - ₦10,000</option>
-                <option value="Chicken & Sausage Shawarma - ₦3,500">Chicken & Sausage Shawarma - ₦3,500</option>
-                <option value="Beef Shawarma - ₦4,500">Beef Shawarma - ₦4,500</option>
-                <option value="Grilled plantain - ₦7,500">Grilled plantain - ₦7,500</option>
-                <option value="Vegetable Soup - ₦7,500">Vegetable Soup - ₦7,500</option>
-                <option value="Native Ugba & Cocoyam - ₦7,500">Native Ugba & Cocoyam - ₦7,500</option>
-                <option value="Delicious Okpa - ₦2,000">Delicious Okpa - ₦2,000</option>
-                <option value="Stir-Fried Noodles - ₦3,500">Stir-Fried Noodles - ₦3,500</option>
-              </select>
+            {/* Delivery location */}
+            <div className="ofs-field">
+              <Label htmlFor="location">
+                <MapPin size={13} style={{ display: 'inline', marginRight: 4 }} />
+                Delivery Address <span className="ofs-req">*</span>
+              </Label>
+              <Textarea
+                id="location"
+                placeholder="Your full delivery address"
+                value={form.location}
+                onChange={set('location')}
+                disabled={loading}
+                required
+                className="ofs-textarea"
+              />
             </div>
 
-            <div className="form-group">
-              <label htmlFor="location">Delivery Location</label>
-              <textarea name="location" id="location" placeholder="Enter your full delivery address" required></textarea>
+            {/* Special instructions */}
+            <div className="ofs-field">
+              <Label htmlFor="instructions">
+                <MessageSquare size={13} style={{ display: 'inline', marginRight: 4 }} />
+                Special Instructions{' '}
+                <span className="ofs-optional">(optional)</span>
+              </Label>
+              <Textarea
+                id="instructions"
+                placeholder="No pepper, extra sauce, anything specific…"
+                value={form.instructions}
+                onChange={set('instructions')}
+                disabled={loading}
+                className="ofs-textarea"
+              />
             </div>
 
-            <div className="form-group">
-              <label htmlFor="instructions">Special Instructions (Optional)</label>
-              <textarea name="instructions" id="instructions" placeholder="Any special requests or allergies?"></textarea>
-            </div>
-
-            <button type="submit" className="btn btn-primary btn-block" disabled={loading}>
-              {loading ? (
-                <span className="btn-spinner"><span className="spinner" aria-hidden="true"></span> Sending</span>
-              ) : (
-                'Submit Order'
-              )}
-            </button>
-
-            <p id="message" className="message"></p>
+            <Button
+              type="submit"
+              disabled={loading}
+              size="lg"
+              className="ofs-submit"
+            >
+              {loading
+                ? <><Loader2 size={18} className="ofv2-spin" /> Placing order…</>
+                : <><ShoppingBag size={18} /> Place Order</>}
+            </Button>
           </form>
-
-          <div role="status" aria-live="polite" className={`toast ${toast.visible ? 'show' : ''} ${toast.type || ''}`}>
-            {toast.message}
-          </div>
         </div>
-      </section>
-    </React.Fragment>
-  )
+
+        {/* Toast */}
+        <div
+          role="status"
+          aria-live="polite"
+          className={`toast ${toast.visible ? 'show' : ''} ${toast.type}`}
+        >
+          {toast.type === 'success' && (
+            <CheckCircle2 size={15} style={{ display: 'inline', marginRight: 6, verticalAlign: 'middle' }} />
+          )}
+          {toast.message}
+        </div>
+      </div>
+    </section>
+  );
 }

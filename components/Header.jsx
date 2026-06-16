@@ -1,57 +1,149 @@
-'use client'
-import React from 'react'
-import { useState } from 'react'
-import { motion } from 'framer-motion'
+'use client';
+import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Flame } from 'lucide-react';
 
-const Header = () => {
-  const [menuOpen, setMenuOpen] = useState(false)
+const NAV_LINKS = [
+  { href: '#home',    label: 'Home',    id: 'home' },
+  { href: '#about',   label: 'About',   id: 'about' },
+  { href: '#menu',    label: 'Menu',    id: 'menu' },
+  { href: '#order',   label: 'Order',   id: 'order' },
+  { href: '#contact', label: 'Contact', id: 'contact' },
+];
 
-  const toggleMenu = () => setMenuOpen((prev) => !prev)
-  const logoVariants = {
-    hidden: { opacity: 0, y: -20 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: 'easeOut' } },
-  }
+export default function Header() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [activeId, setActiveId] = useState('home');
+
+  useEffect(() => {
+    function onScroll() {
+      setScrolled(window.scrollY > 20);
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    const sections = NAV_LINKS.map(l => document.getElementById(l.id)).filter(Boolean);
+    const obs = new IntersectionObserver(
+      entries => {
+        entries.forEach(e => { if (e.isIntersecting) setActiveId(e.target.id); });
+      },
+      { rootMargin: '-40% 0px -55% 0px' }
+    );
+    sections.forEach(s => obs.observe(s));
+    return () => obs.disconnect();
+  }, []);
+
+  function closeMenu() { setMenuOpen(false); }
 
   return (
-        <React.Fragment>
-            <motion.header initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5 }}>
-  <div className="header-container">
-    <motion.div className="logo-section" variants={logoVariants} initial="hidden" animate="visible">
-      <div className="logo-icon">🍢</div>
-      <div className="logo-text">
-        <h1>MimiRichies Bite</h1>
-         <p className="tagline">Premium Shawarma & Grill</p>
-      </div>
-    </motion.div>
+    <>
+      <motion.header
+        className={`site-header ${scrolled ? 'site-header-scrolled' : ''}`}
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+      >
+        <div className="hdr-inner">
+          <a href="#home" className="hdr-logo" onClick={closeMenu}>
+            <div className="hdr-logo-icon">
+              <Flame size={22} color="#fff" strokeWidth={1.8} />
+            </div>
+            <div className="hdr-logo-text">
+              <span className="hdr-logo-name">MimiRichies Bite</span>
+              <span className="hdr-logo-tag">Premium Shawarma &amp; Grill</span>
+            </div>
+          </a>
 
-    <motion.button
-      type="button"
-      className="menu-toggle"
-      aria-expanded={menuOpen}
-      aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-      onClick={toggleMenu}
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.95 }}
-    >
-      {menuOpen ? '✕' : '☰'}
-    </motion.button>
+          <nav className="hdr-nav" aria-label="Primary navigation">
+            <ul>
+              {NAV_LINKS.map(link => (
+                <li key={link.href}>
+                  <a
+                    href={link.href}
+                    className={`hdr-nav-link ${activeId === link.id ? 'hdr-nav-link-active' : ''}`}
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
 
-    <nav className={menuOpen ? 'nav-open' : ''}>
-      <ul>
-        <li><a href="#home" className="nav-link">Home</a></li>
-        <li><a href="#about" className="nav-link">About</a></li>
-        <li><a href="#menu" className="nav-link">Menu</a></li>
-        <li><a href="#order" className="nav-link">Order</a></li>
-        <li><a href="#contact" className="nav-link">Contact</a></li>
-      </ul>
-    </nav>
+          <div className="hdr-actions">
+            <a href="#order" className="hdr-cta-btn">Order Now</a>
+            <button
+              className="hdr-hamburger"
+              onClick={() => setMenuOpen(v => !v)}
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
+            >
+              <span className={menuOpen ? 'hdr-ham-open' : ''} />
+              <span className={menuOpen ? 'hdr-ham-open' : ''} />
+              <span className={menuOpen ? 'hdr-ham-open' : ''} />
+            </button>
+          </div>
+        </div>
+      </motion.header>
 
-    {/* Header actions removed for a clean navigation layout */}
+      <AnimatePresence>
+        {menuOpen && (
+          <motion.div
+            className="mobile-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={closeMenu}
+          />
+        )}
+      </AnimatePresence>
 
-  </div>
-</motion.header>
-        </React.Fragment>
-  )
+      <motion.div
+        className="mobile-drawer"
+        initial={false}
+        animate={{ x: menuOpen ? 0 : '100%' }}
+        transition={{ type: 'tween', duration: 0.3 }}
+        aria-hidden={!menuOpen}
+      >
+        <div className="mobile-drawer-header">
+          <div className="hdr-logo">
+            <div className="hdr-logo-icon">
+              <Flame size={20} color="#fff" strokeWidth={1.8} />
+            </div>
+            <div className="hdr-logo-text">
+              <span className="hdr-logo-name">MimiRichies Bite</span>
+            </div>
+          </div>
+          <button className="mobile-drawer-close" onClick={closeMenu} aria-label="Close menu">✕</button>
+        </div>
+
+        <nav>
+          <ul className="mobile-nav-list">
+            {NAV_LINKS.map(link => (
+              <li key={link.href}>
+                <a href={link.href} className="mobile-nav-link" onClick={closeMenu}>
+                  {link.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="mobile-drawer-cta">
+          <a href="#order" className="hdr-cta-btn mobile-cta-full" onClick={closeMenu}>
+            Order Now
+          </a>
+        </div>
+
+        <div className="mobile-drawer-contact">
+          <a href="tel:+2348126201628">📞 +234 812 620 1628</a>
+          <a href="https://wa.me/2349050928447" target="_blank" rel="noopener noreferrer">
+            💬 WhatsApp Us
+          </a>
+        </div>
+      </motion.div>
+    </>
+  );
 }
-
-export default Header
